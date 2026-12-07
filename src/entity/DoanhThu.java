@@ -1,6 +1,7 @@
 package entity;
 
 import util.Validator;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,8 +41,21 @@ public class DoanhThu {
         this.chiPhi = chiPhi;
     }
 
+    public void congChiPhi(double them) {
+        Validator.nonNegative(them, "Chi phí");
+        this.chiPhi += them;
+    }
+
+    public YearMonth getThangNam() {
+        return YearMonth.of(nam, thang);
+    }
+
     public List<HoaDon> getHoaDons() { return Collections.unmodifiableList(hoaDons); }
     public void themHoaDon(HoaDon hd) { hoaDons.add(hd); }
+
+    public int tinhSoHoaDon() {
+        return (int) hoaDons.stream().filter(h -> !h.isDaHuy()).count();
+    }
 
     public double tinhTongDoanhThu() {
         return hoaDons.stream().filter(h -> !h.isDaHuy()).mapToDouble(HoaDon::tinhTongTien).sum();
@@ -49,6 +63,11 @@ public class DoanhThu {
 
     public double tinhLoiNhuan() {
         return tinhTongDoanhThu() - chiPhi;
+    }
+
+    public double tinhTySuatLoiNhuan() {
+        double tong = tinhTongDoanhThu();
+        return tong > 0 ? (tinhLoiNhuan() / tong) * 100.0 : 0.0;
     }
 
     @Override

@@ -7,6 +7,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 public class LoginFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
     private final JTextField user = UiKit.field(26);
     private final JPasswordField password = UiKit.password(26);
     private final AuthBusiness auth = new AuthBusiness();

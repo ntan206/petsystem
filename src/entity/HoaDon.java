@@ -79,7 +79,7 @@ public class HoaDon {
     }
 
     public double tinhTienGiam() {
-        return khuyenMai == null ? 0 : Math.min(khuyenMai.tinhTienGiam(tinhTamTinh()), tinhTamTinh());
+        return khuyenMai == null ? 0 : Math.min(khuyenMai.tinhTienGiam(this), tinhTamTinh());
     }
 
     public double tinhTongTien() {

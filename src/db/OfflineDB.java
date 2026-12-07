@@ -320,17 +320,36 @@ public final class OfflineDB {
         // 4. TaiKhoan
         if (s.contains("FROM TaiKhoan tk")) {
             List<Map<String, Object>> kq = new ArrayList<>();
+            boolean timTatCa = !s.contains("WHERE ");
+            boolean timTheoMa = s.contains("WHERE tk.maTK = ?");
             String key = p.isEmpty() ? "" : String.valueOf(p.get(0));
             for (Map<String, Object> tk : TAI_KHOAN) {
                 Map<String, Object> nv = timTheo(NHAN_VIEN, "maNV", tk.get("maNV"));
                 Map<String, Object> ch = timTheo(CHU, "maChu", tk.get("maChu"));
-                boolean match = key.equalsIgnoreCase(String.valueOf(tk.get("tenDangNhap")))
-                        || (nv != null && key.equalsIgnoreCase(String.valueOf(nv.get("email"))))
-                        || (ch != null && key.equalsIgnoreCase(String.valueOf(ch.get("email"))));
+                boolean match;
+                if (timTatCa) {
+                    match = true;
+                } else if (timTheoMa) {
+                    match = key.equalsIgnoreCase(String.valueOf(tk.get("maTK")));
+                } else {
+                    match = key.equalsIgnoreCase(String.valueOf(tk.get("tenDangNhap")))
+                            || (nv != null && key.equalsIgnoreCase(String.valueOf(nv.get("email"))))
+                            || (ch != null && key.equalsIgnoreCase(String.valueOf(ch.get("email"))));
+                }
                 if (match) {
                     Map<String, Object> m = new LinkedHashMap<>(tk);
                     ghepPrefix(m, "nv", nv);
                     kq.add(m);
+                }
+            }
+            return kq;
+        }
+        if (s.contains("SELECT tenDangNhap FROM TaiKhoan WHERE tenDangNhap LIKE ?")) {
+            List<Map<String, Object>> kq = new ArrayList<>();
+            Object mau = p.isEmpty() ? "" : p.get(0);
+            for (Map<String, Object> tk : TAI_KHOAN) {
+                if (khopLike(tk.get("tenDangNhap"), mau)) {
+                    kq.add(row("tenDangNhap", tk.get("tenDangNhap")));
                 }
             }
             return kq;
@@ -372,6 +391,33 @@ public final class OfflineDB {
 
         // 7. SanPhamPhuKien
         if (s.contains("FROM SanPhamPhuKien sp")) {
+            if (s.contains("SUM(ct.soLuong)")) {
+                Map<String, Integer> sold = new HashMap<>();
+                for (Map<String, Object> ct : CHI_TIET_HD) {
+                    Object maSP = ct.get("maSP");
+                    if (maSP == null) continue;
+                    Map<String, Object> hd = timTheo(HOA_DON, "maHD", ct.get("maHD"));
+                    if (hd != null && "DA_THANH_TOAN".equals(hd.get("trangThai"))) {
+                        int sl = ct.get("soLuong") instanceof Number n ? n.intValue() : 0;
+                        sold.merge(String.valueOf(maSP), sl, Integer::sum);
+                    }
+                }
+                int limit = p.isEmpty() ? 5 : ((Number) p.get(p.size() - 1)).intValue();
+                List<Map<String, Object>> ranked = new ArrayList<>();
+                for (Map<String, Object> sp : SAN_PHAM) {
+                    if (!"HOAT_DONG".equals(sp.get("trangThai"))) continue;
+                    String id = String.valueOf(sp.get("maSP"));
+                    if (!sold.containsKey(id)) continue;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    ghepPrefix(m, "sp", sp);
+                    ghepPrefix(m, "dm", timTheo(DANH_MUC, "maDM", sp.get("maDM")));
+                    ranked.add(m);
+                }
+                ranked.sort((a, b) -> Integer.compare(
+                        sold.getOrDefault(String.valueOf(b.get("sp_maSP")), 0),
+                        sold.getOrDefault(String.valueOf(a.get("sp_maSP")), 0)));
+                return ranked.size() > limit ? new ArrayList<>(ranked.subList(0, limit)) : ranked;
+            }
             List<Map<String, Object>> kq = new ArrayList<>();
             for (Map<String, Object> sp : SAN_PHAM) {
                 int idx = 0;
@@ -490,11 +536,18 @@ public final class OfflineDB {
         // 12. KhuyenMai
         if (s.contains("FROM KhuyenMai")) {
             List<Map<String, Object>> kq = new ArrayList<>();
+            LocalDate homNay = LocalDate.now();
             for (Map<String, Object> km : KHUYEN_MAI) {
                 if (s.contains("WHERE maKM = ? AND") || (s.contains("WHERE maKM = ?") && !s.contains("OR tenKM"))) {
-                    if (!km.get("maKM").equals(p.get(0))) continue;
+                    if (!String.valueOf(km.get("maKM")).equalsIgnoreCase(String.valueOf(p.get(0)))) continue;
                 } else if (s.contains("OR tenKM LIKE ?")) {
-                    if (!km.get("maKM").equals(p.get(0)) && !khopLike(km.get("tenKM"), p.get(1))) continue;
+                    if (!String.valueOf(km.get("maKM")).equalsIgnoreCase(String.valueOf(p.get(0)))
+                            && !khopLike(km.get("tenKM"), p.get(1))) continue;
+                } else if (s.contains("CURRENT_DATE()")) {
+                    if (!"HOAT_DONG".equals(km.get("trangThai"))) continue;
+                    LocalDate bd = toDate(km.get("ngayBatDau"));
+                    LocalDate kt = toDate(km.get("ngayKetThuc"));
+                    if (homNay.isBefore(bd) || homNay.isAfter(kt)) continue;
                 }
                 kq.add(new LinkedHashMap<>(km));
             }
@@ -509,9 +562,6 @@ public final class OfflineDB {
         if (s.contains("SELECT trangThai FROM HoaDon")) {
             Map<String, Object> hd = timTheo(HOA_DON, "maHD", p.get(0));
             return hd == null ? Collections.emptyList() : Collections.singletonList(row("trangThai", hd.get("trangThai")));
-        }
-        if (s.contains("FROM HoaDon h")) {
-            return locHoaDon(s, p);
         }
         if (s.contains("FROM ChiTietHoaDon ct")) {
             Set<String> maHDs = new HashSet<>();
@@ -533,6 +583,9 @@ public final class OfflineDB {
                 kq.add(m);
             }
             return kq;
+        }
+        if (s.contains("FROM HoaDon h")) {
+            return locHoaDon(s, p);
         }
 
         return Collections.emptyList();
@@ -566,6 +619,31 @@ public final class OfflineDB {
 
     private static synchronized int thucThiCapNhat(String sql, List<Object> p) {
         String s = sql.trim();
+        if (s.startsWith("UPDATE KhuyenMai SET tenKM")) {
+            Map<String, Object> r = timTheo(KHUYEN_MAI, "maKM", p.get(6));
+            if (r == null) return 0;
+            r.put("tenKM", p.get(0));
+            r.put("loai", String.valueOf(p.get(1)));
+            r.put("giaTri", p.get(2));
+            r.put("dieuKien", p.get(3));
+            r.put("ngayBatDau", toDate(p.get(4)));
+            r.put("ngayKetThuc", toDate(p.get(5)));
+            return 1;
+        }
+        if (s.startsWith("INSERT INTO KhuyenMai")) {
+            KHUYEN_MAI.add(row(
+                    "maKM", p.get(0),
+                    "maNV", p.get(1),
+                    "tenKM", p.get(2),
+                    "loai", String.valueOf(p.get(3)),
+                    "giaTri", p.get(4),
+                    "dieuKien", p.get(5),
+                    "ngayBatDau", toDate(p.get(6)),
+                    "ngayKetThuc", toDate(p.get(7)),
+                    "trangThai", String.valueOf(p.get(8))
+            ));
+            return 1;
+        }
         if (s.startsWith("INSERT INTO TaiKhoan")) {
             TAI_KHOAN.add(row("maTK", p.get(0), "tenDangNhap", p.get(1), "matKhau", p.get(2), "trangThai", p.get(3),
                     "vaiTro", String.valueOf(p.get(4)), "ngayTao", toDate(p.get(5)), "maNV", p.get(6),
@@ -575,6 +653,11 @@ public final class OfflineDB {
         if (s.startsWith("UPDATE TaiKhoan SET matKhau")) {
             Map<String, Object> r = timTheo(TAI_KHOAN, "maTK", p.get(1));
             if (r != null) r.put("matKhau", p.get(0));
+            return 1;
+        }
+        if (s.startsWith("UPDATE TaiKhoan SET trangThai")) {
+            Map<String, Object> r = timTheo(TAI_KHOAN, "maTK", p.get(1));
+            if (r != null) r.put("trangThai", p.get(0));
             return 1;
         }
         if (s.startsWith("INSERT INTO NhanVien")) {
@@ -600,6 +683,12 @@ public final class OfflineDB {
         if (s.startsWith("UPDATE DichVu SET trangThai")) {
             Map<String, Object> r = timTheo(DICH_VU, "maDV", p.get(1));
             if (r != null) r.put("trangThai", String.valueOf(p.get(0)));
+            return 1;
+        }
+        if (s.startsWith("UPDATE KhuyenMai SET trangThai")) {
+            Map<String, Object> r = timTheo(KHUYEN_MAI, "maKM", p.get(1));
+            if (r == null) return 0;
+            r.put("trangThai", String.valueOf(p.get(0)));
             return 1;
         }
         if (s.startsWith("DELETE FROM DichVu")) {
@@ -723,6 +812,7 @@ public final class OfflineDB {
             case "ThuCung" -> THU_CUNG;
             case "ThuCungDichVu" -> THU_CUNG_DV;
             case "HoaDon" -> HOA_DON;
+            case "KhuyenMai" -> KHUYEN_MAI;
             default -> Collections.emptyList();
         };
     }
