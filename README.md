@@ -90,8 +90,9 @@ Dự án được tổ chức theo kiến trúc **4 tầng rõ ràng** (`GUI` �
 │   ├── db/                       # Quản lý kết nối đa CSDL & chế độ Offline
 │   ├── util/                     # Các lớp tiện ích định dạng, mã hóa, kiểm tra dữ liệu
 │   ├── db.properties             # Cấu hình kết nối MySQL mặc định
-│   └── piox_sqlserver.sql        # Script khởi tạo CSDL & dữ liệu mẫu cho SQL Server
-├── PIOX.jar                      # File thực thi đóng gói sẵn (Runnable Fat JAR)
+│   ├── PIOX.jar                  # File thực thi đóng gói sẵn (Runnable Fat JAR)
+│   ├── piox-msql.sql             # Script khởi tạo dành cho MYSQL SERVER
+│   └── piox-tsql.sql             # Script khởi tạo dành cho SQL Server
 └── README.md
 ```
 
@@ -128,7 +129,7 @@ Hệ thống sử dụng cơ sở dữ liệu quan hệ **`piox`** gồm 12 bả
 
 ### Bước 1: Khởi tạo cơ sở dữ liệu (SQL Server)
 1. Mở **SQL Server Management Studio (SSMS)**.
-2. Mở file [`src/piox_sqlserver.sql`](src/piox_sqlserver.sql).
+2. Mở file [`src/piox_tsql.sql`](src/piox_tsql.sql).
 3. Nhấn **Execute (`F5`)** để tự động tạo database `piox`, đầy đủ bảng, khóa ngoại, trigger và dữ liệu mẫu.
 
 ### Bước 2: Chạy ứng dụng
