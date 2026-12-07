@@ -1,2 +1,3 @@
 *.sql linguist-detectable=true
-*.sql linguist-language=TSQL
+*.sql linguist-language=SQL
+*.sql linguist-generated=false
