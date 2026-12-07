@@ -90,9 +90,8 @@ Dự án được tổ chức theo kiến trúc **4 tầng rõ ràng** (`GUI` �
 │   ├── db/                       # Quản lý kết nối đa CSDL & chế độ Offline
 │   ├── util/                     # Các lớp tiện ích định dạng, mã hóa, kiểm tra dữ liệu
 │   ├── db.properties             # Cấu hình kết nối MySQL mặc định
-│   ├── PIOX.jar                  # File thực thi đóng gói sẵn (Runnable Fat JAR)
-│   ├── piox-msql.sql             # Script khởi tạo dành cho MYSQL SERVER
-│   └── piox-tsql.sql             # Script khởi tạo dành cho SQL Server
+│── PIOX.jar                      # File thực thi đóng gói sẵn (Runnable Fat JAR)
+│── database                      # Script khởi tạo database SQL
 └── README.md
 ```
 
