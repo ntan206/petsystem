@@ -77,25 +77,12 @@ Ngoài quyền sử dụng các nghiệp vụ tại quầy, Chủ cửa hàng c�
 Dự án được tổ chức theo kiến trúc **4 tầng rõ ràng** (`GUI` → `Business` → `DAO` → `Entity / DB`):
 
 ```text
-ThuNghiem_2/
 ├── lib/                          # Thư viện JDBC & DatePicker
 │   ├── jdatepicker-2.0.1.jar
 │   ├── mssql-jdbc-12.8.1.jre11.jar
 │   └── mysql-connector-j-8.4.0.jar
 ├── src/
 │   ├── gui/                      # Giao diện người dùng (Java Swing)
-│   │   ├── MainFrame.java        # Khung ứng dụng chính & Sidebar phân quyền
-│   │   ├── DashboardPanel.java   # Màn hình Trang chủ
-│   │   ├── TiepNhanPanel.java    # Màn hình Tiếp nhận thú cưng
-│   │   ├── ThanhToanPanel.java   # Màn hình Thanh toán & Quét mã vạch
-│   │   ├── TheoDoiPanel.java     # Màn hình Theo dõi chăm sóc thú cưng
-│   │   ├── SanPhamPanel.java     # Màn hình Quản lý sản phẩm
-│   │   ├── DichVuPanel.java      # Màn hình Quản lý dịch vụ
-│   │   ├── KhuyenMaiPanel.java   # Màn hình Quản lý khuyến mãi
-│   │   ├── TaiKhoanPanel.java    # Màn hình Quản lý nhân viên & tài khoản
-│   │   ├── LichSuHoaDonPanel.java# Màn hình Thống kê (Biểu đồ Doanh thu / Lợi nhuận)
-│   │   ├── BaoCaoPanel.java      # Màn hình Báo cáo & Xuất PDF
-│   │   └── ...
 │   ├── business/                 # Tầng xử lý nghiệp vụ & xuất PDF A4
 │   ├── dao/                      # Tầng truy xuất CSDL (tương thích SQL Server & MySQL)
 │   ├── entity/                   # 15 lớp thực thể miền (Domain Entities)
