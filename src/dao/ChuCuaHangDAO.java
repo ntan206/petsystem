@@ -1,5 +1,6 @@
 package dao;
 
+import db.ConnectDB;
 import entity.ChuCuaHang;
 import java.util.List;
 
@@ -22,7 +23,10 @@ public class ChuCuaHangDAO extends BaseDAO {
 
     /** Cửa hàng chỉ có một chủ - lấy chủ đầu tiên. */
     public ChuCuaHang layChu() {
-        List<ChuCuaHang> ds = truyVan("SELECT * FROM ChuCuaHang ORDER BY maChu LIMIT 1", ChuCuaHangDAO::map);
+        String sql = ConnectDB.isSqlServer()
+                ? "SELECT TOP 1 * FROM ChuCuaHang ORDER BY maChu"
+                : "SELECT * FROM ChuCuaHang ORDER BY maChu LIMIT 1";
+        List<ChuCuaHang> ds = truyVan(sql, ChuCuaHangDAO::map);
         return ds.isEmpty() ? null : ds.get(0);
     }
 }
