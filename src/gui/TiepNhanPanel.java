@@ -23,7 +23,8 @@ import java.util.List;
 import java.util.Set;
 
 /** Tiếp nhận thú cưng theo 3 bước: Thông tin & Thú cưng → Chọn dịch vụ → Xác nhận. */
-public class TiepNhanPanel extends JPanel {
+public class TiepNhanPanel extends JPanel implements Screen.Refreshable {
+    private static final long serialVersionUID = 1L;
     private static final String[] STEP_NAMES = {"Thông tin & Thú cưng", "Chọn dịch vụ", "Xác nhận"};
     private static final DateTimeFormatter D_FMT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -36,8 +37,8 @@ public class TiepNhanPanel extends JPanel {
     private final JComboBox<String> species = UiKit.combo("Chó", "Mèo", "Khác");
     private final JComboBox<String> sex = UiKit.combo("Cái", "Đực");
     private final JTextField ngayNhan = UiKit.field(10);
-    private final JTextField gioNhan = UiKit.field(8);
-    private final JTextField gioXong = UiKit.field(8);
+    private final JComboBox<String> gioNhan = UiKit.combo();
+    private final JComboBox<String> gioXong = UiKit.combo();
     private final JTextArea note = UiKit.textArea(3);
 
     private final JComboBox<KhachHang> customers = UiKit.combo();
@@ -47,6 +48,9 @@ public class TiepNhanPanel extends JPanel {
     private final JPanel serviceCards = new JPanel(new GridLayout(0, 3, 10, 10));
     private final List<DichVu> available = new ArrayList<>();
     private final Set<DichVu> selectedServices = new LinkedHashSet<>();
+    private boolean dangTai = false;
+    private boolean canLamMoiLai = false;
+    private boolean dangCapNhatCombo = false;
 
     private final JLabel sumPetName = UiKit.bold("Chưa chọn thú cưng");
     private final JLabel sumPetSub = UiKit.muted("Nhập hoặc chọn hồ sơ thú cưng");
@@ -110,8 +114,12 @@ public class TiepNhanPanel extends JPanel {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
-        customers.addActionListener(e -> selectCustomer());
-        pets.addActionListener(e -> selectPet());
+        customers.addActionListener(e -> {
+            if (!dangCapNhatCombo) selectCustomer();
+        });
+        pets.addActionListener(e -> {
+            if (!dangCapNhatCombo) selectPet();
+        });
         species.addActionListener(e -> capNhatTomTat());
         DocumentListener dl = new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { capNhatTomTat(); }
@@ -148,9 +156,22 @@ public class TiepNhanPanel extends JPanel {
         LocalTime now = LocalTime.now().withSecond(0).withNano(0);
         LocalTime out = now.plusHours(1);
         if (out.isBefore(now)) out = LocalTime.of(23, 59);
+
+        String[] times = new String[24 * 60];
+        LocalTime time = LocalTime.MIDNIGHT;
+        for (int minute = 0; minute < times.length; minute++) {
+            times[minute] = time.plusMinutes(minute).format(H_FMT);
+        }
+        gioNhan.setModel(new DefaultComboBoxModel<>(times));
+        gioXong.setModel(new DefaultComboBoxModel<>(times));
+        gioNhan.setEditable(false);
+        gioXong.setEditable(false);
+        gioNhan.setMaximumRowCount(12);
+        gioXong.setMaximumRowCount(12);
+
         ngayNhan.setText(LocalDate.now().format(D_FMT));
-        gioNhan.setText(now.format(H_FMT));
-        gioXong.setText(out.format(H_FMT));
+        gioNhan.setSelectedItem(now.format(H_FMT));
+        gioXong.setSelectedItem(out.format(H_FMT));
     }
 
     // ------------------------------------------------------------ Bước 1
@@ -260,7 +281,7 @@ public class TiepNhanPanel extends JPanel {
         addReview("Địa chỉ", address.getText().trim().isEmpty() ? "—" : address.getText().trim());
         addReview("Thú cưng", sumPetName.getText() + "  (" + sumPetSub.getText() + ")");
         addReview("Dịch vụ", sumServices.getText());
-        addReview("Thời gian", ngayNhan.getText() + "   " + gioNhan.getText() + " → " + gioXong.getText());
+        addReview("Thời gian", ngayNhan.getText() + "   " + gioNhan.getSelectedItem() + " → " + gioXong.getSelectedItem());
         addReview("Nhân viên phụ trách", staff.getSelectedItem() == null ? "—" : staff.getSelectedItem().toString());
         addReview("Ghi chú", note.getText().trim().isEmpty() ? "—" : note.getText().trim());
         addReview("Chi phí dự kiến", sumPrice.getText());
@@ -381,8 +402,8 @@ public class TiepNhanPanel extends JPanel {
     private String kiemTraThoiGian() {
         try {
             LocalDate d = LocalDate.parse(ngayNhan.getText().trim(), D_FMT);
-            LocalTime in = LocalTime.parse(gioNhan.getText().trim(), H_FMT);
-            LocalTime out = LocalTime.parse(gioXong.getText().trim(), H_FMT);
+            LocalTime in = LocalTime.parse(String.valueOf(gioNhan.getSelectedItem()).trim(), H_FMT);
+            LocalTime out = LocalTime.parse(String.valueOf(gioXong.getSelectedItem()).trim(), H_FMT);
             if (d.isBefore(LocalDate.now())) return "Ngày tiếp nhận không được ở quá khứ";
             if (d.equals(LocalDate.now()) && in.isBefore(LocalTime.now().minusMinutes(5)))
                 return "Giờ tiếp nhận không được ở quá khứ";
@@ -395,11 +416,12 @@ public class TiepNhanPanel extends JPanel {
 
     private LocalDateTime thoiGianTiepNhan() {
         return LocalDateTime.of(LocalDate.parse(ngayNhan.getText().trim(), D_FMT),
-                LocalTime.parse(gioNhan.getText().trim(), H_FMT));
+                LocalTime.parse(String.valueOf(gioNhan.getSelectedItem()).trim(), H_FMT));
     }
 
     /** Thanh tiến trình 3 bước, bấm được để chuyển qua lại. */
     private final class Stepper extends JPanel {
+        private static final long serialVersionUID = 1L;
         Stepper() {
             setOpaque(false);
             setPreferredSize(new Dimension(0, 72));
@@ -510,21 +532,154 @@ public class TiepNhanPanel extends JPanel {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    @Override
+    public void lamMoiTuDong() {
+        load(true);
+    }
+
     private void load() {
-        UiKit.nen(this, () -> new Object[]{
+        load(false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void load(boolean silent) {
+        if (dangTai) {
+            canLamMoiLai = true;
+            return;
+        }
+        if (silent && staff.isPopupVisible()) {
+            return;
+        }
+        dangTai = true;
+        canLamMoiLai = false;
+
+        boolean reloadCustomers = customers.getItemCount() > 1 || !find.getText().trim().isEmpty();
+        String customerQuery = find.getText().trim();
+        KhachHang currentCust = (KhachHang) customers.getSelectedItem();
+        String currentCustId = currentCust == null ? null : currentCust.getMaKH();
+
+        java.util.concurrent.Callable<Object[]> task = () -> new Object[]{
             service.danhSachNhanVienSpa(),
-            new DichVuBusiness().timDangApDung()
-        }, o -> {
+            new DichVuBusiness().timDangApDung(),
+            reloadCustomers ? service.timChuNuoi(customerQuery) : null,
+            currentCustId != null ? service.thuCungCuaKhach(currentCustId) : null
+        };
+
+        java.util.function.Consumer<Object[]> onDone = o -> {
+            NhanVienSpa selectedStaff = (NhanVienSpa) staff.getSelectedItem();
+            String selectedStaffId = selectedStaff == null ? null : selectedStaff.getMaNV();
+
             staff.removeAllItems();
-            for (NhanVienSpa x : (List<NhanVienSpa>) o[0]) staff.addItem(x);
-            staff.setSelectedItem(null);
-            available.clear();
-            selectedServices.clear();
-            available.addAll((List<DichVu>) o[1]);
-            veLaiTheDichVu();
-            capNhatTomTat();
-        });
+            NhanVienSpa matchedStaff = null;
+            for (NhanVienSpa x : (List<NhanVienSpa>) o[0]) {
+                staff.addItem(x);
+                if (selectedStaffId != null && selectedStaffId.equals(x.getMaNV())) {
+                    matchedStaff = x;
+                }
+            }
+            staff.setSelectedItem(matchedStaff);
+
+            if (o[2] != null && !customers.isPopupVisible()) {
+                dangCapNhatCombo = true;
+                try {
+                    KhachHang prev = (KhachHang) customers.getSelectedItem();
+                    String prevId = prev == null ? null : prev.getMaKH();
+                    customers.removeAllItems();
+                    customers.addItem(null);
+                    KhachHang matchedCust = null;
+                    for (KhachHang k : (List<KhachHang>) o[2]) {
+                        customers.addItem(k);
+                        if (prevId != null && prevId.equals(k.getMaKH())) {
+                            matchedCust = k;
+                        }
+                    }
+                    if (matchedCust != null) {
+                        customers.setSelectedItem(matchedCust);
+                    }
+                } finally {
+                    dangCapNhatCombo = false;
+                }
+            }
+
+            if (o[3] != null && !pets.isPopupVisible()) {
+                dangCapNhatCombo = true;
+                try {
+                    ThuCung prevPet = (ThuCung) pets.getSelectedItem();
+                    String prevPetId = prevPet == null ? null : prevPet.getMaTC();
+                    pets.removeAllItems();
+                    pets.addItem(null);
+                    ThuCung matchedPet = null;
+                    for (ThuCung p : (List<ThuCung>) o[3]) {
+                        pets.addItem(p);
+                        if (prevPetId != null && prevPetId.equals(p.getMaTC())) {
+                            matchedPet = p;
+                        }
+                    }
+                    if (matchedPet != null) {
+                        pets.setSelectedItem(matchedPet);
+                    }
+                } finally {
+                    dangCapNhatCombo = false;
+                }
+            }
+
+            Set<String> prevServiceIds = new LinkedHashSet<>();
+            for (DichVu dv : selectedServices) {
+                if (dv.getMaDV() != null) {
+                    prevServiceIds.add(dv.getMaDV());
+                }
+            }
+
+            List<DichVu> newServices = (List<DichVu>) o[1];
+            boolean servicesChanged = available.size() != newServices.size();
+            if (!servicesChanged) {
+                for (int i = 0; i < available.size(); i++) {
+                    DichVu a = available.get(i);
+                    DichVu b = newServices.get(i);
+                    if (!java.util.Objects.equals(a.getMaDV(), b.getMaDV())
+                            || !java.util.Objects.equals(a.getTenDV(), b.getTenDV())
+                            || Double.compare(a.getGiaDV(), b.getGiaDV()) != 0
+                            || !java.util.Objects.equals(a.getThoiLuong(), b.getThoiLuong())
+                            || a.getTrangThai() != b.getTrangThai()) {
+                        servicesChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if (servicesChanged || !silent) {
+                available.clear();
+                selectedServices.clear();
+                available.addAll(newServices);
+                for (DichVu dv : newServices) {
+                    if (dv.getMaDV() != null && prevServiceIds.contains(dv.getMaDV())) {
+                        selectedServices.add(dv);
+                    }
+                }
+                veLaiTheDichVu();
+                capNhatTomTat();
+            }
+        };
+
+        Runnable onFinish = () -> {
+            dangTai = false;
+            if (canLamMoiLai) {
+                canLamMoiLai = false;
+                load(true);
+            }
+        };
+
+        if (silent) {
+            UiKit.nenImLang(task, onDone, onFinish);
+        } else {
+            UiKit.nen(this, () -> {
+                try {
+                    return task.call();
+                } finally {
+                    SwingUtilities.invokeLater(onFinish);
+                }
+            }, onDone);
+        }
     }
 
     // ------------------------------------------------------------ Làm mới sau khi tiếp nhận
@@ -616,7 +771,7 @@ public class TiepNhanPanel extends JPanel {
 
             List<DichVu> chosen = new ArrayList<>(selectedServices);
             NhanVienSpa nv = (NhanVienSpa) staff.getSelectedItem();
-            String ghiChu = "Giờ dự kiến hoàn tất: " + gioXong.getText().trim()
+            String ghiChu = "Giờ dự kiến hoàn tất: " + String.valueOf(gioXong.getSelectedItem()).trim()
                     + (note.getText().isBlank() ? "" : "\n" + note.getText().trim());
             LocalDateTime batDau = thoiGianTiepNhan();
 
