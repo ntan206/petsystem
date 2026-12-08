@@ -86,6 +86,8 @@ public final class UiKit {
     /** Nhãn dạng "huy hiệu" bo tròn (trạng thái). */
     public static JLabel badge(String text, Color bg, Color fg) {
         JLabel l = new JLabel(text, SwingConstants.CENTER) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -119,6 +121,8 @@ public final class UiKit {
 
     private static JButton nut(String text, Color bg, Color fg, Color vien) {
         JButton b = new JButton(text) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -218,6 +222,8 @@ public final class UiKit {
     /** Ô nhập có dòng chữ gợi ý khi trống. */
     public static JTextField hintField(String hint, int cols) {
         JTextField f = new JTextField(cols) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -242,6 +248,8 @@ public final class UiKit {
     /** Ô nhập có nhãn phía trên. Chiều cao luôn giữ ở mức tự nhiên (không bị kéo giãn). */
     public static JPanel nhan(String text, JComponent c) {
         JPanel p = new JPanel(new BorderLayout(0, 4)) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public Dimension getMaximumSize() {
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
@@ -256,6 +264,8 @@ public final class UiKit {
     /** Ảnh đại diện tròn (hình người cách điệu) dùng cho thẻ tài khoản. */
     public static JComponent avatar(int size) {
         JComponent a = new JComponent() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -283,6 +293,8 @@ public final class UiKit {
     /** Thẻ trắng bo góc có viền mảnh. */
     public static JPanel card(LayoutManager lm) {
         JPanel p = new JPanel(lm) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -329,6 +341,8 @@ public final class UiKit {
     // ------------------------------------------------------------ bảng
     public static DefaultTableModel modelKhongSua(String... cot) {
         return new DefaultTableModel(cot, 0) {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public boolean isCellEditable(int r, int c) {
                 return false;
@@ -351,6 +365,8 @@ public final class UiKit {
         h.setReorderingAllowed(false);
         h.setPreferredSize(new Dimension(10, 36));
         h.setDefaultRenderer(new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public Component getTableCellRendererComponent(JTable tb, Object v, boolean s, boolean f, int r, int c) {
                 JLabel l = (JLabel) super.getTableCellRendererComponent(tb, v, false, false, r, c);
@@ -361,9 +377,9 @@ public final class UiKit {
                 return l;
             }
         });
-        DefaultTableCellRenderer cell = new DefaultTableCellRenderer();
-        cell.setBorder(new EmptyBorder(0, 10, 0, 10));
         t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             public Component getTableCellRendererComponent(JTable tb, Object v, boolean s, boolean f, int r, int c) {
                 JLabel l = (JLabel) super.getTableCellRendererComponent(tb, v, s, false, r, c);
@@ -385,7 +401,7 @@ public final class UiKit {
     public static void loi(Component cha, Throwable e) {
         String msg;
         if (e instanceof BusinessException || e instanceof IllegalArgumentException) msg = e.getMessage();
-        else if (e instanceof DataAccessException) msg = e.getMessage() + "\n\nLỗi truy xuất cơ sở dữ liệu MySQL. Vui lòng kiểm tra lại kết nối mạng.";
+        else if (e instanceof DataAccessException) msg = e.getMessage() + "\n\nLỗi truy xuất cơ sở dữ liệu. Vui lòng kiểm tra lại kết nối.";
         else {
             msg = "Đã xảy ra lỗi: " + e;
             e.printStackTrace();
@@ -427,5 +443,34 @@ public final class UiKit {
             viec.run();
             return Boolean.TRUE;
         }, ok -> khiXong.run());
+    }
+
+    /** Chạy tác vụ nền im lặng (không hiện popup lỗi) dùng cho tự động làm mới SQL. */
+    public static <T> void nenImLang(
+            Callable<T> viec,
+            Consumer<T> khiXong,
+            Runnable khiKetThuc) {
+        new SwingWorker<T, Void>() {
+            @Override
+            protected T doInBackground() throws Exception {
+                return viec.call();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    khiXong.accept(get());
+                } catch (java.util.concurrent.ExecutionException e) {
+                    Throwable cause = e.getCause() == null ? e : e.getCause();
+                    System.err.println("Lỗi tự động làm mới SQL: " + cause.getMessage());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    if (khiKetThuc != null) {
+                        khiKetThuc.run();
+                    }
+                }
+            }
+        }.execute();
     }
 }
