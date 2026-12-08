@@ -1,5 +1,6 @@
 package dao;
 
+import db.ConnectDB;
 import entity.*;
 import enums.*;
 import java.sql.Connection;
@@ -48,12 +49,29 @@ public class SanPhamDAO extends BaseDAO {
      * @param limit số lượng sản phẩm cần lấy (ví dụ: 5)
      */
     public List<SanPhamPhuKien> timSanPhamBanChay(int limit) {
+        if (ConnectDB.isSqlServer()) {
+            String sql = "SELECT " + Mapper.SP_COLS + ", " + Mapper.DM_COLS + " "
+                    + "FROM ("
+                    + "  SELECT TOP (?) ct.maSP, SUM(ct.soLuong) AS tongBan "
+                    + "  FROM ChiTietHoaDon ct "
+                    + "  JOIN HoaDon hd ON hd.maHD = ct.maHD "
+                    + "  JOIN SanPhamPhuKien sp2 ON sp2.maSP = ct.maSP "
+                    + "  WHERE hd.trangThai = 'DA_THANH_TOAN' AND sp2.trangThai = 'HOAT_DONG' "
+                    + "  GROUP BY ct.maSP "
+                    + "  ORDER BY SUM(ct.soLuong) DESC"
+                    + ") topSp "
+                    + "JOIN SanPhamPhuKien sp ON sp.maSP = topSp.maSP "
+                    + "JOIN DanhMuc dm ON dm.maDM = sp.maDM "
+                    + "ORDER BY topSp.tongBan DESC";
+            return truyVan(sql, SanPhamDAO::map, limit);
+        }
+
         String sql = "SELECT " + Mapper.SP_COLS + ", " + Mapper.DM_COLS + " "
                 + "FROM SanPhamPhuKien sp "
                 + "JOIN DanhMuc dm ON dm.maDM = sp.maDM "
                 + "JOIN ChiTietHoaDon ct ON ct.maSP = sp.maSP "
                 + "JOIN HoaDon hd ON hd.maHD = ct.maHD "
-                + "WHERE hd.trangThai = 'DA_THANH_TOAN' "
+                + "WHERE hd.trangThai = 'DA_THANH_TOAN' AND sp.trangThai = 'HOAT_DONG' "
                 + "GROUP BY sp.maSP "
                 + "ORDER BY SUM(ct.soLuong) DESC "
                 + "LIMIT ?";

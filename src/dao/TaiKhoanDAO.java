@@ -4,6 +4,8 @@ import entity.*;
 import enums.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Locale;
 
 public class TaiKhoanDAO extends BaseDAO {
 
@@ -23,6 +25,14 @@ public class TaiKhoanDAO extends BaseDAO {
         String maChu = rs.getString("maChu");
         if (maChu != null) t.setChuCuaHang(chuDAO.timTheoMa(maChu));
         return t;
+    }
+
+    public TaiKhoan timTheoMa(String maTK) {
+        return mot(SELECT + "WHERE tk.maTK = ?", this::map, maTK);
+    }
+
+    public List<TaiKhoan> timTatCa() {
+        return truyVan(SELECT + "ORDER BY tk.maTK", this::map);
     }
 
     public TaiKhoan timTheoTenDangNhap(String tenDangNhap) {
@@ -45,6 +55,44 @@ public class TaiKhoanDAO extends BaseDAO {
 
     public String sinhMaMoi() {
         return sinhMa("TaiKhoan", "maTK", "TK", 3);
+    }
+
+    public static String tienToMaDangNhap(VaiTro vaiTro) {
+        if (vaiTro == VaiTro.SPA) return "CS";
+        if (vaiTro == VaiTro.BAN_HANG) return "CH";
+        throw new IllegalArgumentException("Vai trò phải là Nhân viên cửa hàng hoặc Nhân viên chăm sóc");
+    }
+
+    /** Tự sinh mã đăng nhập theo chức vụ: 2 chữ cái đầu + 3 chữ số tăng dần (VD: CS001, CH001). */
+    public String sinhMaDangNhap(VaiTro vaiTro) {
+        String prefix = tienToMaDangNhap(vaiTro);
+        List<String> ds = truyVan(
+                "SELECT tenDangNhap FROM TaiKhoan WHERE tenDangNhap LIKE ?",
+                rs -> rs.getString(1),
+                prefix + "%"
+        );
+        int max = 0;
+        for (String ma : ds) {
+            if (ma == null) continue;
+            String upper = ma.trim().toUpperCase(Locale.ROOT);
+            if (upper.startsWith(prefix) && upper.length() > prefix.length()) {
+                String phanSo = upper.substring(prefix.length());
+                if (phanSo.matches("\\d+")) {
+                    try {
+                        int so = Integer.parseInt(phanSo);
+                        if (so > max) max = so;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        int next = max + 1;
+        String candidate = prefix + String.format("%03d", next);
+        while (tonTaiTenDangNhap(candidate)) {
+            next++;
+            candidate = prefix + String.format("%03d", next);
+        }
+        return candidate;
     }
 
     public void them(TaiKhoan t) {
@@ -74,5 +122,9 @@ public class TaiKhoanDAO extends BaseDAO {
 
     public void doiMatKhau(String maTK, String matKhauDaBam) {
         capNhat("UPDATE TaiKhoan SET matKhau = ? WHERE maTK = ?", matKhauDaBam, maTK);
+    }
+
+    public void capNhatTrangThai(String maTK, boolean trangThai) {
+        capNhat("UPDATE TaiKhoan SET trangThai = ? WHERE maTK = ?", trangThai, maTK);
     }
 }
