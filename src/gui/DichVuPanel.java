@@ -9,7 +9,9 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.util.*;
 
-public class DichVuPanel extends JPanel {
+public class DichVuPanel extends JPanel implements Screen.Refreshable {
+
+    private static final long serialVersionUID = 1L;
 
     private final DichVuBusiness api = new DichVuBusiness();
 
@@ -30,6 +32,9 @@ public class DichVuPanel extends JPanel {
     private final JTextArea desc = UiKit.textArea(2);
 
     private final JComboBox<DanhMuc> categories = UiKit.combo();
+    private boolean dangTai = false;
+    private boolean canLamMoiLai = false;
+    private boolean dangLamMoiTuDong = false;
 
     public DichVuPanel() {
         setLayout(new BorderLayout());
@@ -96,7 +101,7 @@ public class DichVuPanel extends JPanel {
 
         // Xử lý chọn dịch vụ trên bảng
         table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !dangLamMoiTuDong) {
                 select();
             }
         });
@@ -104,42 +109,116 @@ public class DichVuPanel extends JPanel {
         SwingUtilities.invokeLater(this::load);
     }
 
+    @Override
+    public void lamMoiTuDong() {
+        load(true);
+    }
+
     // Tải danh sách dịch vụ và danh mục
     private void load() {
-        UiKit.nen(this, () -> new Object[]{
+        load(false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void load(boolean silent) {
+        if (dangTai) {
+            canLamMoiLai = true;
+            return;
+        }
+        if (silent && categories.isPopupVisible()) {
+            return;
+        }
+        dangTai = true;
+        canLamMoiLai = false;
+
+        String queryText = search.getText();
+        java.util.concurrent.Callable<Object[]> task = () -> new Object[]{
             api.danhMucDichVu(),
-            api.tim(search.getText(), null)
-        }, data -> {
+            api.tim(queryText, null)
+        };
+
+        java.util.function.Consumer<Object[]> onDone = data -> {
+            DanhMuc selectedCat = (DanhMuc) categories.getSelectedItem();
+            String selectedCatId = selectedCat == null ? null : selectedCat.getMaDM();
 
             categories.removeAllItems();
-
+            DanhMuc matchedCat = null;
             for (DanhMuc d : (java.util.List<DanhMuc>) data[0]) {
                 categories.addItem(d);
+                if (selectedCatId != null && selectedCatId.equals(d.getMaDM())) {
+                    matchedCat = d;
+                }
             }
+            if (matchedCat != null) {
+                categories.setSelectedItem(matchedCat);
+            }
+
+            DichVu prevItem = selected();
+            String selectedId = prevItem == null ? null : prevItem.getMaDV();
 
             items = (java.util.List<DichVu>) data[1];
 
-            model.setRowCount(0);
+            dangLamMoiTuDong = silent;
+            try {
+                model.setRowCount(0);
 
-            for (DichVu x : items) {
-                model.addRow(new Object[]{
-                    x.getMaDV(),
-                    x.getTenDV(),
-                    util.Tien.dinhDang(x.getGiaDV()),
-                    x.getThoiLuong(),
-                    x.getTrangThai()
-                });
+                int restoreRow = -1;
+                for (int idx = 0; idx < items.size(); idx++) {
+                    DichVu x = items.get(idx);
+                    model.addRow(new Object[]{
+                        x.getMaDV(),
+                        x.getTenDV(),
+                        util.Tien.dinhDang(x.getGiaDV()),
+                        x.getThoiLuong(),
+                        x.getTrangThai()
+                    });
+                    if (selectedId != null && selectedId.equals(x.getMaDV())) {
+                        restoreRow = idx;
+                    }
+                }
+
+                if (restoreRow >= 0) {
+                    int viewRow = table.convertRowIndexToView(restoreRow);
+                    if (viewRow >= 0) {
+                        table.setRowSelectionInterval(viewRow, viewRow);
+                    }
+                }
+            } finally {
+                dangLamMoiTuDong = false;
             }
-        });
+        };
+
+        Runnable onFinish = () -> {
+            dangTai = false;
+            if (canLamMoiLai) {
+                canLamMoiLai = false;
+                load(true);
+            }
+        };
+
+        if (silent) {
+            UiKit.nenImLang(task, onDone, onFinish);
+        } else {
+            UiKit.nen(this, () -> {
+                try {
+                    return task.call();
+                } finally {
+                    SwingUtilities.invokeLater(onFinish);
+                }
+            }, onDone);
+        }
     }
 
     // Lấy dịch vụ đang được chọn
     private DichVu selected() {
         int i = table.getSelectedRow();
 
-        return i < 0
-            ? null
-            : items.get(table.convertRowIndexToModel(i));
+        if (i < 0) {
+            return null;
+        }
+
+        int m = table.convertRowIndexToModel(i);
+        return (m < 0 || m >= items.size()) ? null : items.get(m);
     }
 
     // Hiển thị thông tin dịch vụ lên form
@@ -156,11 +235,14 @@ public class DichVuPanel extends JPanel {
         species.setText(Screen.str(x.getLoaiThuCung()));
         desc.setText(Screen.str(x.getMoTa()));
 
-        for (int i = 0; i < categories.getItemCount(); i++) {
-            if (categories.getItemAt(i).getMaDM()
-                    .equals(x.getDanhMuc().getMaDM())) {
+        if (x.getDanhMuc() != null) {
+            for (int i = 0; i < categories.getItemCount(); i++) {
+                if (categories.getItemAt(i).getMaDM()
+                        .equals(x.getDanhMuc().getMaDM())) {
 
-                categories.setSelectedIndex(i);
+                    categories.setSelectedIndex(i);
+                    break;
+                }
             }
         }
     }
@@ -185,29 +267,33 @@ public class DichVuPanel extends JPanel {
                 );
             }
 
+            String ten = name.getText();
+            double gia = Screen.number(price);
             Integer mins = duration.getText().isBlank()
                 ? null
                 : Screen.integer(duration);
+            String loai = species.getText();
+            String moTa = desc.getText();
 
             UiKit.nen(this,
                 () -> update
                     ? api.capNhat(
                         x.getMaDV(),
                         d.getMaDM(),
-                        name.getText(),
-                        Screen.number(price),
+                        ten,
+                        gia,
                         mins,
-                        species.getText(),
-                        desc.getText(),
+                        loai,
+                        moTa,
                         x.getTrangThai()
                     )
                     : api.them(
                         d.getMaDM(),
-                        name.getText(),
-                        Screen.number(price),
+                        ten,
+                        gia,
                         mins,
-                        species.getText(),
-                        desc.getText()
+                        loai,
+                        moTa
                     ),
                 r -> {
                     UiKit.thongBao(this, "Đã lưu dịch vụ.");
