@@ -8,11 +8,11 @@ public class DanhMucDAO extends BaseDAO {
     private static final String SELECT = "SELECT " + Mapper.DM_COLS + ", dm.maChu FROM DanhMuc dm ";
 
     private static DanhMuc map(java.sql.ResultSet rs) throws java.sql.SQLException {
-        DanhMuc d = Mapper.danhMuc(rs);
-        ChuCuaHang chu = new ChuCuaHang();
-        chu.setMaChu(rs.getString("maChu"));
-        d.setChuCuaHang(chu);
-        return d;
+        DanhMuc danhMuc = Mapper.danhMuc(rs);
+        ChuCuaHang chuCuaHang = new ChuCuaHang();
+        chuCuaHang.setMaChu(rs.getString("maChu"));
+        danhMuc.setChuCuaHang(chuCuaHang);
+        return danhMuc;
     }
 
     public List<DanhMuc> timTheoLoai(String loai) {
