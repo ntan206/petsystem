@@ -152,13 +152,13 @@ public class BaoCaoBusiness {
     /** Xuất báo cáo doanh thu ra file CSV (mở được bằng Excel, mã hóa UTF-8 có BOM). */
     public void xuatCsv(BaoCao bc, Path file) {
         PhienLamViec.yeuCauVaiTro(VaiTro.CHU_CUA_HANG);
-        try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            w.write('\ufeff');
-            w.write("Ngày,Số hóa đơn,Doanh thu sản phẩm,Doanh thu Spa,Tổng doanh thu\n");
-            for (DongNgay d : bc.cacNgay) {
-                w.write(String.format("%s,%d,%.0f,%.0f,%.0f%n", d.ngay, d.soHoaDon, d.sanPham, d.spa, d.tong()));
+        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            writer.write('\ufeff');
+            writer.write("Ngày,Số hóa đơn,Doanh thu sản phẩm,Doanh thu Spa,Tổng doanh thu\n");
+            for (DongNgay dongNgay : bc.cacNgay) {
+                writer.write(String.format("%s,%d,%.0f,%.0f,%.0f%n", dongNgay.ngay, dongNgay.soHoaDon, dongNgay.sanPham, dongNgay.spa, dongNgay.tong()));
             }
-            w.write(String.format("Tổng cộng,%d,%.0f,%.0f,%.0f%n", bc.tongHoaDon(), bc.tongSanPham(), bc.tongSpa(), bc.tongDoanhThu()));
+            writer.write(String.format("Tổng cộng,%d,%.0f,%.0f,%.0f%n", bc.tongHoaDon(), bc.tongSanPham(), bc.tongSpa(), bc.tongDoanhThu()));
         } catch (IOException e) {
             throw new BusinessException("Không ghi được file: " + e.getMessage(), e);
         }
