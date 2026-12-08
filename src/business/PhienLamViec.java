@@ -1,6 +1,5 @@
 package business;
 
-import dao.*;
 import entity.*;
 import enums.*;
 import util.*;
@@ -12,8 +11,8 @@ public final class PhienLamViec {
     private PhienLamViec() {
     }
 
-    static void batDau(TaiKhoan t) {
-        taiKhoan = t;
+    static void batDau(TaiKhoan taiKhoanDangNhap) {
+        taiKhoan = taiKhoanDangNhap;
     }
 
     public static void ketThuc() {
@@ -35,7 +34,7 @@ public final class PhienLamViec {
     public static boolean coVaiTro(VaiTro... cacVaiTro) {
         if (taiKhoan == null) return false;
         if (taiKhoan.getVaiTro() == VaiTro.CHU_CUA_HANG) return true;
-        for (VaiTro v : cacVaiTro) if (taiKhoan.getVaiTro() == v) return true;
+        for (VaiTro vaiTro : cacVaiTro) if (taiKhoan.getVaiTro() == vaiTro) return true;
         return false;
     }
 
@@ -53,12 +52,12 @@ public final class PhienLamViec {
     }
 
     public static NhanVienBanHang getNhanVienBanHang() {
-        NhanVien nv = taiKhoan == null ? null : taiKhoan.getNhanVien();
-        return nv instanceof NhanVienBanHang b ? b : null;
+        NhanVien nhanVien = taiKhoan == null ? null : taiKhoan.getNhanVien();
+        return nhanVien instanceof NhanVienBanHang b ? b : null;
     }
 
     public static NhanVienSpa getNhanVienSpa() {
-        NhanVien nv = taiKhoan == null ? null : taiKhoan.getNhanVien();
-        return nv instanceof NhanVienSpa s ? s : null;
+        NhanVien nhanVien = taiKhoan == null ? null : taiKhoan.getNhanVien();
+        return nhanVien instanceof NhanVienSpa s ? s : null;
     }
 }
