@@ -4,6 +4,7 @@ import dao.*;
 import entity.*;
 import enums.*;
 import util.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -18,24 +19,30 @@ public class TheoDoiBusiness {
     private final ThuCungDichVuDAO phieuDAO = new ThuCungDichVuDAO();
 
     public List<ThuCungDichVu> danhSach(String tuKhoa, TrangThaiPhieuDichVu loc) {
-        List<TrangThaiPhieuDichVu> tts = loc == null ? DANG_THEO_DOI : List.of(loc);
+        List<TrangThaiPhieuDichVu> danhSachTrangThai = loc == null ? DANG_THEO_DOI : List.of(loc);
+
         if (tuKhoa == null || tuKhoa.isBlank()) {
-            return phieuDAO.tim(null, tts);
+            return phieuDAO.tim(null, danhSachTrangThai);
         }
-        List<ThuCungDichVu> kq = phieuDAO.tim(tuKhoa, tts);
-        if (!kq.isEmpty()) {
-            return kq;
+
+        List<ThuCungDichVu> ketQua = phieuDAO.tim(tuKhoa, danhSachTrangThai);
+
+        if (!ketQua.isEmpty()) {
+            return ketQua;
         }
+
         String q = tuKhoa.trim().toLowerCase();
-        List<ThuCungDichVu> all = phieuDAO.tim(null, tts);
-        List<ThuCungDichVu> byPhone = new ArrayList<>();
+        List<ThuCungDichVu> all = phieuDAO.tim(null, danhSachTrangThai);
+        List<ThuCungDichVu> timTheoSDT = new ArrayList<>();
+
         for (ThuCungDichVu p : all) {
             if (p.getKhachHang() != null && p.getKhachHang().getSoDienThoai() != null
                     && p.getKhachHang().getSoDienThoai().toLowerCase().contains(q)) {
-                byPhone.add(p);
+                timTheoSDT.add(p);
             }
         }
-        return byPhone;
+
+        return timTheoSDT;
     }
 
     public ThuCungDichVu chiTiet(String maSuDungDV) {
@@ -52,19 +59,24 @@ public class TheoDoiBusiness {
 
     public List<TrangThaiPhieuDichVu> trangThaiTiepTheo(TrangThaiPhieuDichVu hienTai) {
         List<TrangThaiPhieuDichVu> kq = new ArrayList<>();
+
         for (TrangThaiPhieuDichVu t : TrangThaiPhieuDichVu.values()) {
             if (t != TrangThaiPhieuDichVu.DA_THANH_TOAN && hienTai.coTheChuyenSang(t)) kq.add(t);
         }
+
         return kq;
     }
 
     public void capNhatTrangThai(String maSuDungDV, TrangThaiPhieuDichVu moi, String ghiChu) {
         PhienLamViec.yeuCauVaiTro(VaiTro.SPA);
         ThuCungDichVu p = chiTiet(maSuDungDV);
+
         if (moi == null) throw new BusinessException("Vui lòng chọn trạng thái mới");
+
         if (!trangThaiTiepTheo(p.getTrangThai()).contains(moi)) {
             throw new BusinessException("Không thể chuyển từ \"" + p.getTrangThai() + "\" sang \"" + moi + "\"");
         }
+
         phieuDAO.capNhatTrangThai(maSuDungDV, moi, ghiChu == null || ghiChu.isBlank() ? null : ghiChu.trim());
     }
 }
