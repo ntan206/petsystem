@@ -32,8 +32,8 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
-
-public class DashboardPanel extends JPanel {
+public class DashboardPanel extends JPanel implements Screen.Refreshable {
+    private static final long serialVersionUID = 1L;
     static final Color INK = new Color(20, 56, 76);
     static final Color CANVAS = new Color(246, 248, 250);
     static final Color SOFT = new Color(232, 246, 244);
@@ -59,6 +59,8 @@ public class DashboardPanel extends JPanel {
     private JLabel appointmentCountLabel;
     private JLabel appointmentDateLabel;
     private List<ThuCungDichVu> lichHenHomNay = Collections.emptyList();
+    private boolean dangTaiTongQuan = false;
+    private boolean canLamMoiLai = false;
     private String boLocLichHen = "Tất cả";
     private final Map<String, JButton> nutLocLichHen = new LinkedHashMap<>();
 
@@ -97,50 +99,68 @@ public class DashboardPanel extends JPanel {
         JPanel main = new DashboardScrollPanel();
         main.setLayout(new BoxLayout(main, BoxLayout.Y_AXIS));
         main.setBackground(CANVAS);
-        main.setBorder(new EmptyBorder(2, 0, 8, 0));
+        main.setBorder(new EmptyBorder(12, 14, 16, 14));
+
         main.add(taoWelcomeBanner());
-        main.add(Box.createVerticalStrut(12));
+        main.add(Box.createVerticalStrut(18));
         main.add(sectionHeading("Bạn muốn làm gì?", null));
-        main.add(Box.createVerticalStrut(9));
+        main.add(Box.createVerticalStrut(10));
+
         JPanel actions = new JPanel(new GridLayout(1, 3, 12, 0));
         actions.setOpaque(false);
-        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
-        actions.setPreferredSize(new Dimension(0, 68));
+        actions.setPreferredSize(new Dimension(0, 76));
+        actions.setMinimumSize(new Dimension(0, 76));
+        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         VaiTro vaiTro = PhienLamViec.getVaiTro();
-        boolean canReceive = vaiTro == null || vaiTro == VaiTro.SPA || vaiTro == VaiTro.BAN_HANG
+        boolean canReceive = vaiTro == null || vaiTro == VaiTro.BAN_HANG
                 || vaiTro == VaiTro.CHU_CUA_HANG;
-        boolean canPay = vaiTro == null || vaiTro == VaiTro.BAN_HANG || vaiTro == VaiTro.CHU_CUA_HANG;
-        boolean canBook = vaiTro == null || vaiTro == VaiTro.SPA || vaiTro == VaiTro.CHU_CUA_HANG;
+        boolean canPay = vaiTro == null || vaiTro == VaiTro.BAN_HANG
+                || vaiTro == VaiTro.CHU_CUA_HANG;
+        boolean canBook = vaiTro == null || vaiTro == VaiTro.SPA
+                || vaiTro == VaiTro.CHU_CUA_HANG;
+
         actions.add(action("Tiếp nhận thú cưng", "Tạo hồ sơ và bắt đầu chăm sóc",
                 "Tiếp nhận thú cưng", "paw", canReceive));
         actions.add(action("Tạo thanh toán", "Lập hóa đơn, ghi nhận thanh toán",
                 "Thanh toán", "wallet", canPay));
         actions.add(action("Đặt lịch hẹn", "Sắp xếp dịch vụ cho các bé",
                 "Theo dõi thú cưng", "addCalendar", canBook));
-        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         main.add(actions);
-        main.add(Box.createVerticalStrut(13));
-        JPanel lower = new JPanel(new BorderLayout(13, 0));
+        main.add(Box.createVerticalStrut(18));
+
+        JPanel lower = new JPanel(new BorderLayout(14, 0));
         lower.setOpaque(false);
-        lower.setPreferredSize(new Dimension(0, 390));
-        lower.setMinimumSize(new Dimension(0, 320));
+        lower.setPreferredSize(new Dimension(0, 470));
+        lower.setMinimumSize(new Dimension(0, 400));
+        lower.setMaximumSize(new Dimension(Integer.MAX_VALUE, 470));
         lower.setAlignmentX(Component.LEFT_ALIGNMENT);
         lower.add(taoTheLichChamSoc(), BorderLayout.CENTER);
+
         JPanel rightColumn = new JPanel();
         rightColumn.setOpaque(false);
         rightColumn.setLayout(new BoxLayout(rightColumn, BoxLayout.Y_AXIS));
-        rightColumn.setPreferredSize(new Dimension(252, 0));
+        rightColumn.setPreferredSize(new Dimension(280, 0));
+        rightColumn.setMinimumSize(new Dimension(250, 0));
+        rightColumn.setMaximumSize(new Dimension(300, Integer.MAX_VALUE));
+
         rightColumn.add(taoTheLichHomNay());
-        rightColumn.add(Box.createVerticalStrut(10));
+        rightColumn.add(Box.createVerticalStrut(12));
         rightColumn.add(taoTheNhacNho());
+
         lower.add(rightColumn, BorderLayout.EAST);
         main.add(lower);
+
         JScrollPane sc = new JScrollPane(main);
         sc.setBorder(BorderFactory.createEmptyBorder());
         sc.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sc.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         sc.getViewport().setBackground(CANVAS);
         sc.setBackground(CANVAS);
-        sc.getVerticalScrollBar().setUnitIncrement(15);
+        sc.getVerticalScrollBar().setUnitIncrement(16);
+
         return wrap(sc);
     }
 
@@ -269,30 +289,48 @@ public class DashboardPanel extends JPanel {
     }
 
     private JComponent taoBangLichHen() {
-        JPanel table = new JPanel(new BorderLayout());
+        JPanel table = new JPanel(new BorderLayout(0, 0));
         table.setOpaque(false);
-        JPanel columns = new JPanel(new GridBagLayout());
+
+        JPanel columns = new JPanel(new AppointmentRowLayout(38));
+        columns.setOpaque(true);
         columns.setBackground(new Color(244, 247, 249));
-        String[] labels = { "Thú cưng", "Chủ nuôi", "Dịch vụ", "Trạng thái", "Giờ nhận", "" };
-        double[] weights = { 1.15, 1.15, 1.3, 1.0, 0.6, 0.15 };
+        columns.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+
+        String[] labels = {
+            "Thú cưng", "Chủ nuôi", "Dịch vụ", "Trạng thái", "Giờ nhận", ""
+        };
+        int[] alignments = {
+            SwingConstants.LEFT,
+            SwingConstants.LEFT,
+            SwingConstants.LEFT,
+            SwingConstants.LEFT,
+            SwingConstants.CENTER,
+            SwingConstants.CENTER
+        };
+
         for (int i = 0; i < labels.length; i++) {
-            GridBagConstraints c = new GridBagConstraints();
-            c.gridx = i;
-            c.gridy = 0;
-            c.weightx = weights[i];
-            c.fill = GridBagConstraints.HORIZONTAL;
-            c.insets = new Insets(7, 7, 7, 3);
-            JLabel label = text(labels[i], 9, false, MUTED);
-            columns.add(label, c);
+            JLabel label = text(labels[i], 11, true, MUTED);
+            label.setHorizontalAlignment(alignments[i]);
+            columns.add(label);
         }
-        table.add(columns, BorderLayout.NORTH);
-        petRows = new JPanel();
-        petRows.setOpaque(false);
+
+        petRows = new PetRowsPanel();
+        petRows.setOpaque(true);
+        petRows.setBackground(Color.WHITE);
         petRows.setLayout(new BoxLayout(petRows, BoxLayout.Y_AXIS));
+
         JScrollPane scroll = new JScrollPane(petRows);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(12);
+        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(14);
+        scroll.setColumnHeaderView(columns);
+        if (scroll.getColumnHeader() != null) {
+            scroll.getColumnHeader().setBackground(new Color(244, 247, 249));
+        }
+
         table.add(scroll, BorderLayout.CENTER);
         return table;
     }
@@ -339,8 +377,9 @@ public class DashboardPanel extends JPanel {
                 new EmptyBorder(7, 0, 0, 0)));
         card.add(viewSchedule, BorderLayout.SOUTH);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setPreferredSize(new Dimension(252, 290));
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        card.setPreferredSize(new Dimension(280, 310));
+        card.setMinimumSize(new Dimension(250, 290));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 310));
         return card;
     }
 
@@ -361,7 +400,8 @@ public class DashboardPanel extends JPanel {
         copy.add(text("Kiểm tra ghi chú và trạng thái lịch hẹn trước khi tiếp nhận.",
                 8, false, MUTED));
         reminder.add(copy, BorderLayout.CENTER);
-        reminder.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+        reminder.setPreferredSize(new Dimension(280, 64));
+        reminder.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         return reminder;
     }
 
@@ -440,75 +480,80 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel taoDongThuCung(ThuCungDichVu appointment) {
-        JPanel row = new JPanel(new GridBagLayout());
-        row.setOpaque(false);
+        JPanel row = new JPanel(new AppointmentRowLayout(66));
+        row.setOpaque(true);
+        row.setBackground(Color.WHITE);
         row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
-        row.setPreferredSize(new Dimension(0, 52));
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridy = 0;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(5, 6, 5, 3);
-        double[] weights = { 1.15, 1.15, 1.3, 1.0, 0.6, 0.15 };
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
 
         ThuCung tc = appointment.getThuCung();
         KhachHang kh = appointment.getKhachHang();
         DichVu dv = appointment.getDichVu();
 
-        JPanel pet = new JPanel(new BorderLayout(7, 0));
+        JPanel pet = new JPanel(new BorderLayout(9, 0));
         pet.setOpaque(false);
-        pet.add(new JLabel(new AssetIcon(avatarAsset(tc), 30, 30, new PawIcon(24, TEAL))),
-                BorderLayout.WEST);
+        pet.add(new JLabel(new AssetIcon(
+                avatarAsset(tc), 34, 34, new PawIcon(24, TEAL)
+        )), BorderLayout.WEST);
+
         JPanel petCopy = new JPanel();
         petCopy.setOpaque(false);
         petCopy.setLayout(new BoxLayout(petCopy, BoxLayout.Y_AXIS));
-        petCopy.add(text(tc == null ? "" : tc.getTen(), 10, true, INK));
+        petCopy.add(text(tc == null ? "—" : tc.getTen(), 11, true, INK));
+
         String giong = tc == null || tc.getGiong() == null ? "" : tc.getGiong();
         int tuoi = tc == null ? 0 : tc.getTuoi();
-        petCopy.add(text(giong + " · " + tuoi + " tuổi", 8, false, MUTED));
+        petCopy.add(Box.createVerticalStrut(3));
+        petCopy.add(text(giong + " · " + tuoi + " tuổi", 9, false, MUTED));
         pet.add(petCopy, BorderLayout.CENTER);
 
         String hoTen = kh == null || kh.getHoTen() == null ? "—" : kh.getHoTen();
         String sdt = kh == null || kh.getSoDienThoai() == null ? "" : kh.getSoDienThoai();
         String tenDV = dv == null || dv.getTenDV() == null ? "—" : dv.getTenDV();
         String moTaDV = dv == null || dv.getMoTa() == null ? "" : dv.getMoTa();
-        String gio = appointment.getNgayThucHien() == null ? "" : appointment.getNgayThucHien().format(TIME);
+        String gio = appointment.getNgayThucHien() == null
+                ? "—" : appointment.getNgayThucHien().format(TIME);
 
-        JComponent[] cells = {
-                pet,
-                twoLineCell(hoTen, sdt),
-                twoLineCell(tenDV, moTaDV),
-                trangThaiBadge(appointment.getTrangThai()),
-                text(gio, 9, false, MUTED),
-                null
-        };
-        for (int i = 0; i < cells.length; i++) {
-            c.gridx = i;
-            c.weightx = weights[i];
-            if (cells[i] != null) {
-                row.add(cells[i], c);
-            } else {
-                JButton more = new JButton("⋯");
-                more.setFont(new Font("Segoe UI", Font.BOLD, 13));
-                more.setForeground(MUTED);
-                more.setToolTipText("Xem thông tin lịch hẹn");
-                more.setContentAreaFilled(false);
-                more.setBorderPainted(false);
-                more.setFocusPainted(false);
-                more.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                more.addActionListener(e -> hienThiChiTietLichHen(appointment));
-                row.add(more, c);
-            }
-        }
+        JLabel timeLabel = text(gio, 11, false, MUTED);
+        timeLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JButton more = new JButton(new DotsIcon(MUTED, INK));
+        more.setToolTipText("Xem thông tin lịch hẹn");
+        more.setContentAreaFilled(false);
+        more.setBorderPainted(false);
+        more.setFocusPainted(false);
+        more.setOpaque(false);
+        more.setRolloverEnabled(true);
+        more.setMargin(new Insets(0, 0, 0, 0));
+        more.setPreferredSize(new Dimension(32, 32));
+        more.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        more.addActionListener(e -> hienThiChiTietLichHen(appointment));
+
+        row.add(pet);
+        row.add(twoLineCell(hoTen, sdt));
+        row.add(twoLineCell(tenDV, moTaDV));
+        row.add(badgeCell(trangThaiBadge(appointment.getTrangThai())));
+        row.add(timeLabel);
+        row.add(more);
+
         return row;
+    }
+
+    private JPanel badgeCell(JLabel badge) {
+        JPanel cell = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        cell.setOpaque(false);
+        cell.add(badge);
+        return cell;
     }
 
     private JPanel twoLineCell(String primary, String secondary) {
         JPanel cell = new JPanel();
         cell.setOpaque(false);
         cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
-        cell.add(text(primary == null ? "" : primary, 9, false, INK));
-        cell.add(text(secondary == null ? "" : secondary, 8, false, MUTED));
+        cell.add(text(primary == null ? "" : primary, 11, false, INK));
+        cell.add(Box.createVerticalStrut(3));
+        cell.add(text(secondary == null ? "" : secondary, 9, false, MUTED));
         return cell;
     }
 
@@ -516,6 +561,7 @@ public class DashboardPanel extends JPanel {
         String label;
         Color foreground;
         Color background;
+
         if (status == null) {
             label = "Không xác định";
             foreground = MUTED;
@@ -524,7 +570,7 @@ public class DashboardPanel extends JPanel {
             switch (status) {
                 case DANG_KY:
                     label = "Chờ xác nhận";
-                    foreground = new Color(205, 127, 48);
+                    foreground = new Color(190, 117, 38);
                     background = new Color(255, 244, 230);
                     break;
                 case DANG_CHAM_SOC:
@@ -554,10 +600,11 @@ public class DashboardPanel extends JPanel {
                     break;
             }
         }
-        JLabel badge = text(label, 8, false, foreground);
+
+        JLabel badge = text(label, 9, true, foreground);
         badge.setOpaque(true);
         badge.setBackground(background);
-        badge.setBorder(new EmptyBorder(3, 5, 3, 5));
+        badge.setBorder(new EmptyBorder(5, 9, 5, 9));
         return badge;
     }
 
@@ -587,8 +634,8 @@ public class DashboardPanel extends JPanel {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
         row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
-        row.setPreferredSize(new Dimension(0, 52));
-        row.setMinimumSize(new Dimension(0, 48));
+        row.setPreferredSize(new Dimension(0, 58));
+        row.setMinimumSize(new Dimension(0, 58));
         String gio = appointment.getNgayThucHien() == null ? "" : appointment.getNgayThucHien().format(TIME);
         JLabel time = text(gio, 7, false, MUTED);
         time.setPreferredSize(new Dimension(31, 18));
@@ -699,7 +746,7 @@ public class DashboardPanel extends JPanel {
         int height = image == null
                 ? 120
                 : Math.max(104, (int) Math.round((double) imageWidth * image.getHeight() / image.getWidth()));
-        height = Math.min(150, height);
+        height = Math.min(136, height);
         Dimension size = new Dimension(Integer.MAX_VALUE, height);
         if (banner.getPreferredSize().height != height || banner.getMaximumSize().height != height) {
             banner.setPreferredSize(new Dimension(width, height));
@@ -743,7 +790,17 @@ public class DashboardPanel extends JPanel {
         return label;
     }
 
+    public void lamMoiTuDong() {
+        taiDuLieuTongQuan();
+    }
+
     public void taiDuLieuTongQuan() {
+        if (dangTaiTongQuan) {
+            canLamMoiLai = true;
+            return;
+        }
+        dangTaiTongQuan = true;
+        canLamMoiLai = false;
         new SwingWorker<List<ThuCungDichVu>, Void>() {
             @Override
             protected List<ThuCungDichVu> doInBackground() {
@@ -769,6 +826,12 @@ public class DashboardPanel extends JPanel {
                     Throwable cause = ex.getCause();
                     thongBao.setText("Lỗi đọc lịch: "
                             + (cause == null ? ex.getMessage() : cause.getMessage()));
+                } finally {
+                    dangTaiTongQuan = false;
+                    if (canLamMoiLai) {
+                        canLamMoiLai = false;
+                        taiDuLieuTongQuan();
+                    }
                 }
                 petRows.revalidate();
                 petRows.repaint();
@@ -778,11 +841,8 @@ public class DashboardPanel extends JPanel {
         }.execute();
     }
 
-    // =========================================================================
-    // SHARED UI COMPONENTS & ICON ASSETS FROM Dashboard_GUI
-    // =========================================================================
-
     static final class RoundedBorder extends javax.swing.border.AbstractBorder {
+        private static final long serialVersionUID = 1L;
         private final Color color;
         private final int radius;
 
@@ -1135,6 +1195,7 @@ public class DashboardPanel extends JPanel {
     }
 
     static final class ToolIconButton extends JButton {
+        private static final long serialVersionUID = 1L;
         ToolIconButton(String iconName, String tooltip) {
             super(new MenuIcon(iconName, new Color(51, 84, 96)));
             setToolTipText(tooltip);
@@ -1147,6 +1208,7 @@ public class DashboardPanel extends JPanel {
     }
 
     static final class PlaceholderTextField extends JTextField {
+        private static final long serialVersionUID = 1L;
         private final String placeholder;
 
         PlaceholderTextField(String placeholder) {
@@ -1170,7 +1232,131 @@ public class DashboardPanel extends JPanel {
         }
     }
 
+    private static final class PetRowsPanel extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(24, visibleRect.height - 24);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static final class AppointmentRowLayout implements LayoutManager {
+        private static final int PAD_X = 12;
+        private static final int GAP = 8;
+        private static final int STATUS_W = 118;
+        private static final int TIME_W = 64;
+        private static final int ACTION_W = 30;
+        private final int rowHeight;
+
+        AppointmentRowLayout(int rowHeight) {
+            this.rowHeight = rowHeight;
+        }
+
+        @Override
+        public void addLayoutComponent(String name, Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(Component comp) {
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            Insets in = parent.getInsets();
+            return new Dimension(0, rowHeight + in.top + in.bottom);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            return preferredLayoutSize(parent);
+        }
+
+        @Override
+        public void layoutContainer(Container parent) {
+            int count = parent.getComponentCount();
+            if (count == 0) {
+                return;
+            }
+            Insets in = parent.getInsets();
+            int availW = Math.max(0, parent.getWidth() - in.left - in.right - PAD_X * 2);
+            int availH = Math.max(0, parent.getHeight() - in.top - in.bottom);
+            int fixed = STATUS_W + TIME_W + ACTION_W + GAP * 5;
+            int flex = Math.max(180, availW - fixed);
+
+            int w0 = (int) Math.round(flex * 0.32);
+            int w1 = (int) Math.round(flex * 0.26);
+            int w2 = Math.max(60, flex - w0 - w1);
+            int[] widths = { w0, w1, w2, STATUS_W, TIME_W, ACTION_W };
+
+            int x = in.left + PAD_X;
+            for (int i = 0; i < count && i < widths.length; i++) {
+                Component comp = parent.getComponent(i);
+                Dimension pref = comp.getPreferredSize();
+                int ch = Math.min(availH, Math.max(1, pref.height));
+                int cy = in.top + (availH - ch) / 2;
+                comp.setBounds(x, cy, widths[i], ch);
+                x += widths[i] + GAP;
+            }
+        }
+    }
+
+    static final class DotsIcon implements Icon {
+        private final Color color;
+        private final Color rolloverColor;
+
+        DotsIcon(Color color, Color rolloverColor) {
+            this.color = color;
+            this.rolloverColor = rolloverColor;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 18;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 18;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean hover = c instanceof AbstractButton && ((AbstractButton) c).getModel().isRollover();
+            g.setColor(hover ? rolloverColor : color);
+            double d = 3.5;
+            double cy = y + (getIconHeight() - d) / 2.0;
+            g.fill(new java.awt.geom.Ellipse2D.Double(x + 1.5, cy, d, d));
+            g.fill(new java.awt.geom.Ellipse2D.Double(x + 7.25, cy, d, d));
+            g.fill(new java.awt.geom.Ellipse2D.Double(x + 13.0, cy, d, d));
+            g.dispose();
+        }
+    }
+
     private static final class DashboardScrollPanel extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
         @Override
         public Dimension getPreferredScrollableViewportSize() {
             return getPreferredSize();
@@ -1198,6 +1384,7 @@ public class DashboardPanel extends JPanel {
     }
 
     private static final class RoundedPillButton extends JButton {
+        private static final long serialVersionUID = 1L;
         RoundedPillButton(String text, Icon icon) {
             super(text, icon);
             setHorizontalAlignment(SwingConstants.CENTER);
@@ -1225,6 +1412,7 @@ public class DashboardPanel extends JPanel {
     }
 
     private static final class ActionTile extends JButton {
+        private static final long serialVersionUID = 1L;
         private final JLabel badge;
         private final JLabel title;
         private final JLabel detail;
@@ -1319,6 +1507,7 @@ public class DashboardPanel extends JPanel {
     }
 
     private static final class BannerPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
         BannerPanel() {
             setOpaque(false);
         }
