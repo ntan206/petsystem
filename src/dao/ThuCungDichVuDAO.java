@@ -64,7 +64,11 @@ public class ThuCungDichVuDAO extends BaseDAO {
     }
 
     public void capNhatTrangThai(String ma, TrangThaiPhieuDichVu tt, String ghiChu) {
-        capNhat("UPDATE ThuCungDichVu SET trangThai = ?, ghiChu = COALESCE(?, ghiChu) WHERE maSuDungDV = ?", tt, ghiChu, ma);
+        if (ghiChu == null) {
+            capNhat("UPDATE ThuCungDichVu SET trangThai = ? WHERE maSuDungDV = ?", tt, ma);
+        } else {
+            capNhat("UPDATE ThuCungDichVu SET trangThai = ?, ghiChu = ? WHERE maSuDungDV = ?", tt, ghiChu, ma);
+        }
     }
 
     public long dem(TrangThaiPhieuDichVu tt) {
