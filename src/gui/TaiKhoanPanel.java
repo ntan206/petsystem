@@ -30,7 +30,8 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
 
     private final JTextField searchField = UiKit.hintField("Tìm tên, email, mã...", 16);
     private final JLabel countBadge = UiKit.badge("0 tài khoản", UiKit.PRIMARY_SOFT, UiKit.PRIMARY_DARK);
-    private final JLabel selectedHint = UiKit.muted("Chọn nhân viên trong bảng để tạm ngưng hoặc mở lại.");
+    private final JLabel selectedHint = UiKit.muted("Chọn nhân viên trong bảng để tạo mật khẩu tạm, tạm ngưng hoặc mở lại.");
+    private final JButton tempPwdBtn = UiKit.primary("Tạo mật khẩu tạm");
     private final JButton suspendBtn = UiKit.danger("Tạm ngưng");
     private final JButton reactivateBtn = UiKit.secondary("Mở lại");
 
@@ -242,6 +243,7 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
         if (PhienLamViec.getVaiTro() == VaiTro.CHU_CUA_HANG) {
             JPanel btnGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
             btnGroup.setOpaque(false);
+            btnGroup.add(tempPwdBtn);
             btnGroup.add(reactivateBtn);
             btnGroup.add(suspendBtn);
             footer.add(btnGroup, BorderLayout.EAST);
@@ -277,6 +279,7 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
             }
         });
 
+        tempPwdBtn.addActionListener(e -> taoMatKhauTam());
         suspendBtn.addActionListener(e -> doiTrangThaiTaiKhoan(false));
         reactivateBtn.addActionListener(e -> doiTrangThaiTaiKhoan(true));
     }
@@ -298,8 +301,16 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
     }
 
     private void hienThiThongTinTaiKhoanMoi(TaiKhoanBusiness.KetQua result) {
+        hienThiHopThoaiMatKhauTam(
+                "Tạo tài khoản thành công",
+                "Tạo tài khoản nhân viên thành công!",
+                result
+        );
+    }
+
+    private void hienThiHopThoaiMatKhauTam(String dialogTitle, String bannerTitle, TaiKhoanBusiness.KetQua result) {
         Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = new JDialog(owner, "Tạo tài khoản thành công", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialog = new JDialog(owner, dialogTitle, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 
         JPanel root = new JPanel(new BorderLayout(0, 14));
@@ -312,7 +323,7 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
                 new LineBorder(new Color(0xC3E8E0), 1, true),
                 new EmptyBorder(12, 14, 12, 14)
         ));
-        JLabel title = UiKit.label("Tạo tài khoản nhân viên thành công!", new Font("Segoe UI", Font.BOLD, 16), UiKit.PRIMARY_DARK);
+        JLabel title = UiKit.label(bannerTitle, new Font("Segoe UI", Font.BOLD, 16), UiKit.PRIMARY_DARK);
         JLabel note = UiKit.muted("Bạn có thể bôi đen trực tiếp hoặc bấm Sao chép để gửi cho nhân viên.");
         banner.add(title, BorderLayout.NORTH);
         banner.add(note, BorderLayout.SOUTH);
@@ -398,6 +409,29 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
 
     private static void saoChepClipboard(String text) {
         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+    }
+
+    private void taoMatKhauTam() {
+        TaiKhoan tk = selectedAccount();
+        if (tk == null) {
+            UiKit.thongBao(this, "Vui lòng chọn một tài khoản nhân viên trong bảng.");
+            return;
+        }
+        String ten = layTen(tk);
+        if (!UiKit.xacNhan(this, "Bạn có chắc muốn đặt mật khẩu tạm (" + TaiKhoanBusiness.MAT_KHAU_TAM_MAC_DINH
+                + ") cho tài khoản " + tk.getTenDangNhap() + " (" + ten + ")?")) {
+            return;
+        }
+        String maTK = tk.getMaTK();
+        UiKit.nen(
+                this,
+                () -> business.taoMatKhauTam(maTK),
+                result -> hienThiHopThoaiMatKhauTam(
+                        "Tạo mật khẩu tạm thành công",
+                        "Đã đặt mật khẩu tạm thành công!",
+                        result
+                )
+        );
     }
 
     private void doiTrangThaiTaiKhoan(boolean hoatDong) {
@@ -559,17 +593,20 @@ public class TaiKhoanPanel extends JPanel implements Screen.Refreshable {
         boolean isOwner = PhienLamViec.getVaiTro() == VaiTro.CHU_CUA_HANG;
         TaiKhoan tk = selectedAccount();
         if (tk == null) {
+            tempPwdBtn.setEnabled(false);
             suspendBtn.setEnabled(false);
             reactivateBtn.setEnabled(false);
-            selectedHint.setText("Chọn nhân viên trong bảng để tạm ngưng hoặc mở lại.");
+            selectedHint.setText("Chọn nhân viên trong bảng để tạo mật khẩu tạm, tạm ngưng hoặc mở lại.");
             return;
         }
         if (tk.getVaiTro() == VaiTro.CHU_CUA_HANG) {
+            tempPwdBtn.setEnabled(false);
             suspendBtn.setEnabled(false);
             reactivateBtn.setEnabled(false);
-            selectedHint.setText("Không thể tạm ngưng tài khoản Chủ cửa hàng.");
+            selectedHint.setText("Không thể thao tác trên tài khoản Chủ cửa hàng.");
             return;
         }
+        tempPwdBtn.setEnabled(isOwner);
         suspendBtn.setEnabled(isOwner && tk.isTrangThai());
         reactivateBtn.setEnabled(isOwner && !tk.isTrangThai());
         selectedHint.setText("Đang chọn: " + layTen(tk) + " (" + tk.getTenDangNhap() + ")");
